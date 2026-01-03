@@ -1,0 +1,23 @@
+# Apache Configuration for Tinkerstore Quotation Management System
+
+# Prevent directory listing
+Options -Indexes
+
+# Set default charset
+AddDefaultCharset UTF-8
+
+# Set DirectoryIndex - tell Apache to look for index.php first
+DirectoryIndex index.php index.html
+
+# Enable Rewrite Engine
+RewriteEngine On
+
+# If accessing root directory (with or without trailing slash), serve index.php
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteCond %{REQUEST_URI} !/$
+RewriteRule ^(.*)$ $1/index.php [L]
+
+# If the requested file doesn't exist and it's the root
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^$ index.php [L]

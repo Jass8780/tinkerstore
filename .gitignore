@@ -1,0 +1,38 @@
+# Database files
+data/*.db
+data/*.db-journal
+data/*.sqlite
+data/*.sqlite3
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Environment and config files (if they contain sensitive data)
+.env
+.env.local
+
+# Uploaded files (if any)
+uploads/
+
+# Cache
+cache/
+*.cache
+
+# OS files
+Thumbs.db
+desktop.ini
+
