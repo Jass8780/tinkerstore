@@ -33,9 +33,15 @@ $stmt = $db->prepare($query);
 $stmt->execute($params);
 $items = $stmt->fetchAll();
 
-// Get all categories for filter
-$catStmt = $db->query("SELECT DISTINCT category FROM items WHERE category IS NOT NULL ORDER BY category");
-$categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
+// Get all categories for filter (with error handling if column doesn't exist)
+$categories = [];
+try {
+    $catStmt = $db->query("SELECT DISTINCT category FROM items WHERE category IS NOT NULL ORDER BY category");
+    $categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
+} catch (PDOException $e) {
+    // Category column doesn't exist yet, will be added by migration
+    $categories = [];
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -92,6 +98,7 @@ $categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
                         <th>Item Code</th>
                         <th>Item Name</th>
                         <th>Category</th>
+                        <th>Unit</th>
                         <th>Purchase Price</th>
                         <th>Profit %</th>
                         <th>Selling Price</th>
@@ -101,7 +108,7 @@ $categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
                 <tbody>
                     <?php if (empty($items)): ?>
                         <tr>
-                            <td colspan="7" class="text-center" style="padding: 3rem;">
+                            <td colspan="8" class="text-center" style="padding: 3rem;">
                                 <div class="empty-state" style="padding: 0;">
                                     <div class="empty-state-icon">📦</div>
                                     <div class="empty-state-title">No items found</div>
@@ -122,8 +129,16 @@ $categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
                         <?php foreach ($items as $item): ?>
                             <tr>
                                 <td><?php echo htmlspecialchars($item['item_code']); ?></td>
-                                <td><?php echo htmlspecialchars($item['item_name']); ?></td>
+                                <td>
+                                    <div><?php echo htmlspecialchars($item['item_name']); ?></div>
+                                    <?php if (!empty($item['description'])): ?>
+                                        <small style="color: var(--text-secondary); font-size: 0.875rem;">
+                                            <?php echo htmlspecialchars($item['description']); ?>
+                                        </small>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?php echo htmlspecialchars($item['category'] ?? '-'); ?></td>
+                                <td><?php echo htmlspecialchars($item['unit'] ?? 'pcs'); ?></td>
                                 <td><?php echo formatCurrency($item['purchase_price']); ?></td>
                                 <td><?php echo $item['profit_percentage']; ?>%</td>
                                 <td><strong><?php echo formatCurrency($item['selling_price']); ?></strong></td>

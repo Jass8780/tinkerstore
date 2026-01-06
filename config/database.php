@@ -66,6 +66,8 @@ class Database {
                 profit_percentage REAL NOT NULL,
                 selling_price REAL NOT NULL,
                 category TEXT,
+                unit TEXT DEFAULT 'pcs',
+                description TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
@@ -79,12 +81,113 @@ class Database {
                 customer_name TEXT,
                 customer_email TEXT,
                 customer_phone TEXT,
+                subtotal_amount REAL NOT NULL,
+                gst_percentage REAL DEFAULT 0,
+                gst_amount REAL DEFAULT 0,
                 total_amount REAL NOT NULL,
+                validity_days INTEGER DEFAULT 30,
+                status TEXT DEFAULT 'Draft',
                 created_by INTEGER NOT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (created_by) REFERENCES users(id)
             )
         ");
+        
+        // Add GST columns and validity_days if they don't exist (for existing databases)
+        $columns = [];
+        $result = $this->db->query("PRAGMA table_info(quotations)");
+        while ($row = $result->fetch(PDO::FETCH_ASSOC)) {
+            $columns[] = $row['name'];
+        }
+        
+        if (!in_array('subtotal_amount', $columns)) {
+            try {
+                $this->db->exec("ALTER TABLE quotations ADD COLUMN subtotal_amount REAL DEFAULT 0");
+                // Update existing records
+                $this->db->exec("UPDATE quotations SET subtotal_amount = total_amount WHERE subtotal_amount = 0");
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('gst_percentage', $columns)) {
+            try {
+                $this->db->exec("ALTER TABLE quotations ADD COLUMN gst_percentage REAL DEFAULT 0");
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('gst_amount', $columns)) {
+            try {
+                $this->db->exec("ALTER TABLE quotations ADD COLUMN gst_amount REAL DEFAULT 0");
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('validity_days', $columns)) {
+            try {
+                $this->db->exec("ALTER TABLE quotations ADD COLUMN validity_days INTEGER DEFAULT 30");
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('status', $columns)) {
+            try {
+                $this->db->exec("ALTER TABLE quotations ADD COLUMN status TEXT DEFAULT 'Draft'");
+            } catch (PDOException $e) {}
+        }
+        
+        // Add new columns to items table if they don't exist
+        $itemColumns = [];
+        $result = $this->db->query("PRAGMA table_info(items)");
+        while ($row = $result->fetch(PDO::FETCH_ASSOC)) {
+            $itemColumns[] = $row['name'];
+        }
+        
+        if (!in_array('category', $itemColumns)) {
+            try {
+                $this->db->exec("ALTER TABLE items ADD COLUMN category TEXT");
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('unit', $itemColumns)) {
+            try {
+                $this->db->exec("ALTER TABLE items ADD COLUMN unit TEXT DEFAULT 'pcs'");
+                $this->db->exec("UPDATE items SET unit = 'pcs' WHERE unit IS NULL");
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('description', $itemColumns)) {
+            try {
+                $this->db->exec("ALTER TABLE items ADD COLUMN description TEXT");
+            } catch (PDOException $e) {}
+        }
+        
+        // Add missing columns to kits table if they don't exist
+        $kitColumns = [];
+        $result = $this->db->query("PRAGMA table_info(kits)");
+        while ($row = $result->fetch(PDO::FETCH_ASSOC)) {
+            $kitColumns[] = $row['name'];
+        }
+        
+        if (!in_array('created_by', $kitColumns)) {
+            try {
+                $this->db->exec("ALTER TABLE kits ADD COLUMN created_by INTEGER");
+                // Set default created_by for existing kits (use first user or 1)
+                $userStmt = $this->db->query("SELECT id FROM users ORDER BY id LIMIT 1");
+                $firstUser = $userStmt->fetch();
+                if ($firstUser) {
+                    $this->db->exec("UPDATE kits SET created_by = " . intval($firstUser['id']) . " WHERE created_by IS NULL");
+                } else {
+                    // If no users exist, set to 1 (will fail foreign key if user doesn't exist, but better than NULL)
+                    $this->db->exec("UPDATE kits SET created_by = 1 WHERE created_by IS NULL");
+                }
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('description', $kitColumns)) {
+            try {
+                $this->db->exec("ALTER TABLE kits ADD COLUMN description TEXT");
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('category', $kitColumns)) {
+            try {
+                $this->db->exec("ALTER TABLE kits ADD COLUMN category TEXT");
+            } catch (PDOException $e) {}
+        }
+        if (!in_array('total_price', $kitColumns)) {
+            try {
+                $this->db->exec("ALTER TABLE kits ADD COLUMN total_price REAL NOT NULL DEFAULT 0");
+            } catch (PDOException $e) {}
+        }
 
         // Quotation items table
         $this->db->exec("

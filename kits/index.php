@@ -12,8 +12,28 @@ $search = sanitize($_GET['search'] ?? '');
 $category = sanitize($_GET['category'] ?? '');
 
 // Build query
-$query = "SELECT k.*, u.full_name as created_by_name FROM kits k 
-          LEFT JOIN users u ON k.created_by = u.id WHERE 1=1";
+// Check if created_by column exists (for backward compatibility)
+$hasCreatedBy = false;
+try {
+    $testStmt = $db->query("PRAGMA table_info(kits)");
+    $kitCols = $testStmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($kitCols as $col) {
+        if ($col['name'] === 'created_by') {
+            $hasCreatedBy = true;
+            break;
+        }
+    }
+} catch (PDOException $e) {
+    // Column check failed, assume it doesn't exist
+}
+
+if ($hasCreatedBy) {
+    $query = "SELECT k.*, u.full_name as created_by_name FROM kits k 
+              LEFT JOIN users u ON k.created_by = u.id WHERE 1=1";
+} else {
+    $query = "SELECT k.*, NULL as created_by_name FROM kits k WHERE 1=1";
+}
+
 $params = [];
 
 if (!empty($search)) {
@@ -34,9 +54,15 @@ $stmt = $db->prepare($query);
 $stmt->execute($params);
 $kits = $stmt->fetchAll();
 
-// Get all categories for filter
-$catStmt = $db->query("SELECT DISTINCT category FROM kits WHERE category IS NOT NULL ORDER BY category");
-$categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
+// Get all categories for filter (with error handling)
+$categories = [];
+try {
+    $catStmt = $db->query("SELECT DISTINCT category FROM kits WHERE category IS NOT NULL ORDER BY category");
+    $categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
+} catch (PDOException $e) {
+    // Category column doesn't exist yet, will be added by migration
+    $categories = [];
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">

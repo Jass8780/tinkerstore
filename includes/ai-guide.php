@@ -188,6 +188,16 @@ $currentSuggestion = !empty($suggestions) ? $suggestions[0] : null;
     line-height: 1.5;
 }
 
+.ai-message-content {
+    color: var(--text-primary);
+    line-height: 1.6;
+}
+
+.ai-message-content strong {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
 .ai-action-link {
     display: inline-block;
     color: var(--primary-color);
@@ -324,6 +334,208 @@ function handleAIInput(event) {
     }
 }
 
+function getAIResponse(message) {
+    const lowerMessage = message.toLowerCase();
+    const basePath = '<?php echo getBasePath(); ?>';
+    
+    // Create quotation / Add quotation / How to create quotation
+    if (lowerMessage.match(/(create|add|make|new|generate).*quotation|how.*quotation|quotation.*create/)) {
+        return `To create a quotation:<br><br>
+1. Go to the <strong>Dashboard</strong><br>
+2. Click on <strong>"Create Quotation"</strong> action card<br>
+3. <strong>Search and select items</strong> from the Item Master:<br>
+   • Use the search box to find items by code or name<br>
+   • Click on items from search results to add them<br>
+4. <strong>Enter quantities</strong> for each item<br>
+5. <strong>Review the auto-calculated totals</strong> - all calculations happen automatically!<br>
+6. Click <strong>"Generate Quotation"</strong> to save or download<br><br>
+💡 <strong>Tip:</strong> Make sure you have items in your Item Master first. If you need help adding items or editing a quotation, just ask me!`;
+    }
+    
+    // Add item / Create item / How to add item
+    if (lowerMessage.match(/(add|create|new|insert).*item|how.*add.*item|item.*add|item.*master/)) {
+        return `To add an item to your <strong>Item Master</strong> catalog:<br><br>
+1. After logging in, click on <strong>"📦 Items"</strong> in the navigation menu (or use the <strong>"Item Master"</strong> action card on your dashboard)<br>
+2. Click the <strong>"Add New Item"</strong> button at the top right<br>
+3. Fill in the form:<br>
+   • <strong>Item Code</strong>: Unique code for this item (required)<br>
+   • <strong>Item Name</strong>: Name of the item (required)<br>
+   • <strong>Purchase Price</strong>: What you paid for it (required)<br>
+   • <strong>Profit Percentage</strong>: Choose 5%, 10%, or 15% (required)<br>
+   • <strong>Category</strong>: Optional category for organization<br>
+4. Click <strong>"Save Item"</strong><br><br>
+💡 <strong>Important:</strong> All items you add here go into your Item Master. When creating quotations, you'll search and select from this Item Master catalog. The selling price is calculated automatically based on your purchase price and profit percentage!`;
+    }
+    
+    // Bulk upload / CSV upload
+    if (lowerMessage.match(/(bulk|upload|csv|import|multiple).*item|item.*upload/)) {
+        return `To upload multiple items via CSV:<br><br>
+1. Go to <strong>"📦 Items"</strong> in the navigation menu<br>
+2. Click <strong>"📤 Bulk Upload"</strong> from the dashboard, or go to Items page and click <strong>"Upload CSV"</strong><br>
+3. Download the sample CSV format if needed<br>
+4. Prepare your CSV with these columns: <strong>item_code, item_name, purchase_price, profit_percentage, category</strong><br>
+5. Profit percentage must be 5, 10, or 15<br>
+6. Click <strong>"Choose File"</strong> and select your CSV<br>
+7. Click <strong>"Upload"</strong><br><br>
+The system will show you a preview before importing. Duplicate item codes will be skipped.`;
+    }
+    
+    // View quotations / List quotations
+    if (lowerMessage.match(/(view|see|list|show|find).*quotation|quotation.*list|all.*quotation/)) {
+        return `To view all your quotations:<br><br>
+1. Click <strong>"📊 Quotations"</strong> in the navigation menu<br>
+2. You'll see a table with all quotations showing:<br>
+   • Quotation Number<br>
+   • Customer Name<br>
+   • Total Amount<br>
+   • Created By<br>
+   • Date<br>
+3. Use the <strong>"View"</strong> button to see full details of any quotation<br>
+4. Click <strong>"Print"</strong> on the view page to print a quotation<br><br>
+You can also see your recent quotations on the dashboard!`;
+    }
+    
+    // Edit quotation / Update quotation
+    if (lowerMessage.match(/(edit|update|modify|change).*quotation|quotation.*edit/)) {
+        return `To edit a quotation:<br><br>
+1. Go to <strong>"📊 Quotations"</strong> in the navigation menu to view all quotations<br>
+2. Find the quotation you want to edit in the list<br>
+3. Click the <strong>"View"</strong> button to open the quotation details<br>
+4. On the quotation view page, you can:<br>
+   • Review all items and quantities<br>
+   • See the auto-calculated totals<br>
+   • Print or download the quotation<br><br>
+💡 <strong>Note:</strong> If you need to make changes to a saved quotation, you may need to create a new quotation or contact your administrator for editing capabilities.`;
+    }
+    
+    // Edit item / Update item
+    if (lowerMessage.match(/(edit|update|modify|change).*item|item.*edit/)) {
+        return `To edit an item:<br><br>
+1. Go to <strong>"📦 Items"</strong> in the navigation menu<br>
+2. Find the item you want to edit in the table<br>
+3. Click the <strong>"Edit"</strong> button (pencil icon) in the Actions column<br>
+4. Update any fields you need to change<br>
+5. Click <strong>"Update Item"</strong> to save changes<br><br>
+Note: Changing purchase price or profit percentage will automatically recalculate the selling price.`;
+    }
+    
+    // Delete item / Remove item
+    if (lowerMessage.match(/(delete|remove|erase).*item|item.*delete/)) {
+        return `To delete an item:<br><br>
+1. Go to <strong>"📦 Items"</strong> in the navigation menu<br>
+2. Find the item in the table<br>
+3. Click the <strong>"Delete"</strong> button (trash icon) in the Actions column<br>
+4. Confirm the deletion in the popup dialog<br><br>
+⚠️ Note: Be careful - this action cannot be undone. Items that are part of quotations cannot be deleted.`;
+    }
+    
+    // Kits / Create kit
+    if (lowerMessage.match(/(kit|package|bundle).*create|create.*kit|add.*kit/)) {
+        return `To create a kit (package of multiple items):<br><br>
+1. Click <strong>"🧰 Kits"</strong> in the navigation menu<br>
+2. Click the <strong>"Add New Kit"</strong> button<br>
+3. Enter:<br>
+   • <strong>Kit Code</strong>: Unique identifier<br>
+   • <strong>Kit Name</strong>: Name for this kit<br>
+   • <strong>Description</strong>: Optional description<br>
+   • <strong>Category</strong>: Optional category<br>
+4. Click <strong>"Add Items to Kit"</strong> and search for items to include<br>
+5. Set quantities for each item<br>
+6. Click <strong>"Save Kit"</strong><br><br>
+Kits let you quickly add multiple items to a quotation at once!`;
+    }
+    
+    // Search item
+    if (lowerMessage.match(/(search|find|look).*item|item.*search/)) {
+        return `To search for items:<br><br>
+<strong>In the Quotation Builder:</strong><br>
+• When creating a quotation, use the <strong>search box</strong> in the quotation builder<br>
+• Type the item code or item name to search your <strong>Item Master</strong><br>
+• Results appear as you type - all items come from your Item Master catalog<br>
+• Click on an item from the results to add it to your quotation<br>
+• Quantities automatically calculate totals - no manual math needed!<br><br>
+<strong>In the Item Master page:</strong><br>
+• Use the <strong>search box</strong> at the top to filter items in your catalog<br>
+• You can also filter by category using the dropdown<br><br>
+💡 <strong>Note:</strong> Items must be added to Item Master first before they appear in quotation search results!`;
+    }
+    
+    // Dashboard / Home
+    if (lowerMessage.match(/(dashboard|home|main|overview|login)/)) {
+        if (lowerMessage.match(/login/)) {
+            return `To access the system:<br><br>
+1. <strong>Log in first</strong> using your username and password<br>
+2. After logging in, you'll see your <strong>dashboard</strong> with:<br>
+   • Statistics cards showing totals and counts<br>
+   • <strong>Action cards</strong> for quick access to main features<br>
+   • Recent quotations list<br><br>
+💡 <strong>Remember:</strong> You must be logged in to use any features of the system. Your session stays active for 30 minutes.`;
+        }
+        return `After logging in, your <strong>dashboard</strong> shows:<br><br>
+📊 <strong>Statistics Cards:</strong><br>
+• Total Items in your Item Master catalog<br>
+• Total Quotations created<br>
+• Total Kits available<br>
+• Today's Quotations count<br><br>
+📋 <strong>Action Cards (Quick Actions):</strong><br>
+• <strong>"Item Master"</strong> card: Manage your item catalog<br>
+• <strong>"Create Quotation"</strong> card: Opens the quotation builder<br>
+• <strong>"View Quotations"</strong> card: Browse all quotations<br>
+• <strong>"Bulk Upload"</strong> card: Import items via CSV<br><br>
+📄 <strong>Recent Quotations:</strong><br>
+The bottom section shows your 5 most recent quotations with quick access to view them.<br><br>
+💡 <strong>Tip:</strong> Click any action card to quickly access that feature!`;
+    }
+    
+    // Price / Selling price / Calculate price
+    if (lowerMessage.match(/(price|selling|calculate|profit|total|quantity)/)) {
+        return `How pricing and totals work in the system:<br><br>
+<strong>Item Pricing (in Item Master):</strong><br>
+1. Enter the <strong>Purchase Price</strong> (what you paid)<br>
+2. Choose a <strong>Profit Percentage</strong> (5%, 10%, or 15%)<br>
+3. The system automatically calculates the <strong>Selling Price</strong>:<br>
+   <strong>Selling Price = Purchase Price + (Purchase Price × Profit % ÷ 100)</strong><br><br>
+<strong>Quotation Totals:</strong><br>
+• When you add items from Item Master to a quotation, the system uses the selling price<br>
+• When you change the <strong>Quantity</strong> of an item, <strong>totals calculate automatically</strong><br>
+• No manual calculation needed - everything updates instantly!<br><br>
+Example:<br>
+• Item selling price: ₹110<br>
+• Quantity: 3<br>
+• Total: ₹330 (calculated automatically)<br><br>
+💡 <strong>Tip:</strong> Just focus on adding items and setting quantities - the system handles all the math!`;
+    }
+    
+    // General help / How to use / What can I do
+    if (lowerMessage.match(/(help|how|what|guide|tutorial|assist|start|begin)/)) {
+        return `Welcome! I'm here to guide you step-by-step. Here's how the system works:<br><br>
+🔐 <strong>First Steps:</strong><br>
+• <strong>Log in first</strong> to access the system<br>
+• After login, you'll see your dashboard with action cards<br><br>
+📋 <strong>Main Features:</strong><br>
+✅ <strong>Item Master</strong> - Manage your product catalog (items come from here)<br>
+✅ <strong>Create Quotation</strong> - Opens quotation builder to create new quotations<br>
+✅ <strong>View Quotations</strong> - Browse all your saved quotations<br>
+✅ <strong>Bulk Upload</strong> - Import multiple items via CSV<br>
+✅ <strong>Kits</strong> - Create packages of multiple items<br><br>
+💡 <strong>Quick Tips:</strong><br>
+• Use action cards on the dashboard for quick access<br>
+• Items in quotations come from your Item Master<br>
+• Quantities auto-calculate totals - no manual math needed!<br><br>
+Ask me: "How do I create a quotation?" or "How to add an item?" and I'll guide you step-by-step!`;
+    }
+    
+    // Default response
+    return `I'm here to help! I can assist you with:<br><br>
+• Creating quotations<br>
+• Adding and managing items<br>
+• Bulk uploading items via CSV<br>
+• Viewing quotations<br>
+• Creating kits<br>
+• Understanding pricing<br><br>
+Try asking: "How do I create a quotation?" or "How to add an item?" and I'll guide you step by step!`;
+}
+
 function sendAIMessage() {
     const input = document.getElementById('ai-guide-input-field');
     const message = input.value.trim();
@@ -335,7 +547,7 @@ function sendAIMessage() {
     const userMessage = `
         <div class="ai-message" style="background: var(--primary-color); color: white; margin-left: 20%;">
             <div class="ai-message-content">
-                <p>${message}</p>
+                <p style="margin: 0;">${message}</p>
             </div>
         </div>
     `;
@@ -343,13 +555,15 @@ function sendAIMessage() {
     
     // Clear input
     input.value = '';
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
     
-    // Simple response (can be enhanced with AI API)
+    // Get intelligent response
     setTimeout(() => {
+        const response = getAIResponse(message);
         const responseMessage = `
             <div class="ai-message">
                 <div class="ai-message-content">
-                    <p>I understand you're asking about "${message}". For detailed help, please refer to the user guide or contact support. Is there a specific feature you'd like help with?</p>
+                    ${response}
                 </div>
             </div>
         `;

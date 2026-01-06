@@ -63,12 +63,12 @@ if (isset($_GET['timeout'])) {
     <div class="welcome-screen" id="welcomeScreen">
         <div class="welcome-content">
             <h1 class="welcome-title">Welcome to Tinker Quotation Management</h1>
-            <!-- Skip Button - Subtle but accessible -->
-            <!-- UX Decision: Positioned bottom-right for easy access without disrupting the welcome message -->
-            <button class="welcome-skip-btn" id="skipWelcome" aria-label="Skip welcome screen">
-                Skip
-            </button>
         </div>
+        <!-- Skip Button - Positioned at bottom-right of screen -->
+        <!-- UX Decision: Positioned bottom-right for easy access without disrupting the welcome message -->
+        <button class="welcome-skip-btn" id="skipWelcome" aria-label="Skip welcome screen">
+            Skip
+        </button>
     </div>
     
     <!-- Login Section - Centered and Hidden Initially -->
@@ -142,8 +142,8 @@ if (isset($_GET['timeout'])) {
             'use strict';
             
             // Configuration: Timer duration in milliseconds
-            // UX Decision: 10 seconds default, easily configurable to 5 seconds later
-            const WELCOME_DURATION = 10000; // 10 seconds (change to 5000 for 5 seconds)
+            // UX Decision: 2 seconds for quick access to login
+            const WELCOME_DURATION = 2000; // 2 seconds
             
             const welcomeScreen = document.getElementById('welcomeScreen');
             const loginSection = document.getElementById('loginSection');

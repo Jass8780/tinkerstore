@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $purchasePrice = floatval($_POST['purchase_price'] ?? 0);
     $profitPercentage = floatval($_POST['profit_percentage'] ?? 0);
     $category = sanitize($_POST['category'] ?? '');
+    $unit = sanitize($_POST['unit'] ?? 'pcs');
+    $description = sanitize($_POST['description'] ?? '');
     
     // Validation
     if (empty($itemCode) || empty($itemName)) {
@@ -38,10 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             try {
                 $stmt = $db->prepare("
-                    INSERT INTO items (item_code, item_name, purchase_price, profit_percentage, selling_price, category)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO items (item_code, item_name, purchase_price, profit_percentage, selling_price, category, unit, description)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ");
-                $stmt->execute([$itemCode, $itemName, $purchasePrice, $profitPercentage, $sellingPrice, $category]);
+                $stmt->execute([$itemCode, $itemName, $purchasePrice, $profitPercentage, $sellingPrice, $category, $unit, $description]);
                 
                 $success = 'Item added successfully!';
                 // Clear form data
@@ -132,11 +134,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <input type="text" id="selling_price" readonly class="readonly">
                 </div>
                 
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="category">Category</label>
+                        <input type="text" id="category" name="category" 
+                               value="<?php echo htmlspecialchars($_POST['category'] ?? ''); ?>" 
+                               placeholder="Optional">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="unit">Unit <span class="required">*</span></label>
+                        <select id="unit" name="unit" required>
+                            <option value="pcs" <?php echo (isset($_POST['unit']) && $_POST['unit'] == 'pcs') ? 'selected' : 'selected'; ?>>pcs</option>
+                            <option value="set" <?php echo (isset($_POST['unit']) && $_POST['unit'] == 'set') ? 'selected' : ''; ?>>set</option>
+                            <option value="box" <?php echo (isset($_POST['unit']) && $_POST['unit'] == 'box') ? 'selected' : ''; ?>>box</option>
+                            <option value="meter" <?php echo (isset($_POST['unit']) && $_POST['unit'] == 'meter') ? 'selected' : ''; ?>>meter</option>
+                        </select>
+                    </div>
+                </div>
+                
                 <div class="form-group">
-                    <label for="category">Category</label>
-                    <input type="text" id="category" name="category" 
-                           value="<?php echo htmlspecialchars($_POST['category'] ?? ''); ?>" 
-                           placeholder="Optional">
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" rows="3" 
+                              placeholder="Optional description of the item"><?php echo htmlspecialchars($_POST['description'] ?? ''); ?></textarea>
                 </div>
                 
                 <div class="form-actions">

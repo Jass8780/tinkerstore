@@ -11,36 +11,43 @@ $db = getDB();
 $error = '';
 $success = '';
 
-// Handle form submission
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
-    $customerName = sanitize($_POST['customer_name'] ?? '');
-    $customerEmail = sanitize($_POST['customer_email'] ?? '');
-    $customerPhone = sanitize($_POST['customer_phone'] ?? '');
-    $items = json_decode($_POST['quotation_items'] ?? '[]', true);
-    
-    if (empty($customerName)) {
-        $error = 'Customer name is required.';
-    } elseif (empty($items)) {
-        $error = 'Please add at least one item to the quotation.';
-    } else {
-        try {
-            $db->beginTransaction();
-            
-            // Calculate total
-            $totalAmount = 0;
-            foreach ($items as $item) {
-                $totalAmount += floatval($item['total_price']);
-            }
-            
-            // Generate quotation number
-            $quotationNumber = generateQuotationNumber();
-            
-            // Insert quotation
-            $stmt = $db->prepare("
-                INSERT INTO quotations (quotation_number, customer_name, customer_email, customer_phone, total_amount, created_by)
-                VALUES (?, ?, ?, ?, ?, ?)
-            ");
-            $stmt->execute([$quotationNumber, $customerName, $customerEmail, $customerPhone, $totalAmount, $_SESSION['user_id']]);
+    // Handle form submission
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
+        $customerName = sanitize($_POST['customer_name'] ?? '');
+        $customerEmail = sanitize($_POST['customer_email'] ?? '');
+        $customerPhone = sanitize($_POST['customer_phone'] ?? '');
+        $validityDays = intval($_POST['validity_days'] ?? 30);
+        $status = sanitize($_POST['status'] ?? 'Draft');
+        $items = json_decode($_POST['quotation_items'] ?? '[]', true);
+        
+        if (empty($customerName)) {
+            $error = 'Customer name is required.';
+        } elseif (empty($items)) {
+            $error = 'Please add at least one item to the quotation.';
+        } else {
+            try {
+                $db->beginTransaction();
+                
+                // Calculate subtotal
+                $subtotalAmount = 0;
+                foreach ($items as $item) {
+                    $subtotalAmount += floatval($item['total_price']);
+                }
+                
+                // Get GST percentage and calculate GST
+                $gstPercentage = floatval($_POST['gst_percentage'] ?? 18);
+                $gstAmount = ($subtotalAmount * $gstPercentage) / 100;
+                $totalAmount = $subtotalAmount + $gstAmount;
+                
+                // Generate quotation number
+                $quotationNumber = generateQuotationNumber();
+                
+                // Insert quotation
+                $stmt = $db->prepare("
+                    INSERT INTO quotations (quotation_number, customer_name, customer_email, customer_phone, subtotal_amount, gst_percentage, gst_amount, total_amount, validity_days, status, created_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ");
+                $stmt->execute([$quotationNumber, $customerName, $customerEmail, $customerPhone, $subtotalAmount, $gstPercentage, $gstAmount, $totalAmount, $validityDays, $status, $_SESSION['user_id']]);
             $quotationId = $db->lastInsertId();
             
             // Insert quotation items
@@ -94,10 +101,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
                     <a href="<?php echo getBasePath(); ?>dashboard.php" class="back-button" title="Back to Dashboard"></a>
                     <div>
                         <div class="page-title">Create New Quotation</div>
-                        <div class="page-subtitle">Generate professional quotations quickly</div>
                     </div>
                 </div>
-                <a href="list.php" class="btn btn-outline">View All Quotations</a>
+                <a href="list.php" class="btn btn-sm btn-outline">View All</a>
             </div>
             
             <div class="container">
@@ -140,6 +146,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
                                        value="<?php echo htmlspecialchars($_POST['customer_phone'] ?? ''); ?>"
                                        placeholder="+91 1234567890">
                             </div>
+                            
+                            <div class="form-group">
+                                <label for="validity_days">Validity (Days)</label>
+                                <input type="number" id="validity_days" name="validity_days" 
+                                       value="<?php echo htmlspecialchars($_POST['validity_days'] ?? '30'); ?>"
+                                       placeholder="30"
+                                       min="1"
+                                       required>
+                                <small style="color: var(--text-secondary); font-size: 0.875rem; display: block; margin-top: 0.25rem;">Quotation valid for how many days?</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="status">Status <span class="required">*</span></label>
+                                <select id="status" name="status" required>
+                                    <option value="Draft" <?php echo (isset($_POST['status']) && $_POST['status'] == 'Draft') ? 'selected' : 'selected'; ?>>Draft</option>
+                                    <option value="Sent" <?php echo (isset($_POST['status']) && $_POST['status'] == 'Sent') ? 'selected' : ''; ?>>Sent</option>
+                                    <option value="Accepted" <?php echo (isset($_POST['status']) && $_POST['status'] == 'Accepted') ? 'selected' : ''; ?>>Accepted</option>
+                                    <option value="Rejected" <?php echo (isset($_POST['status']) && $_POST['status'] == 'Rejected') ? 'selected' : ''; ?>>Rejected</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
                     
@@ -178,12 +204,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
                                     </tbody>
                                     <tfoot>
                                         <tr>
-                                            <td colspan="5" class="text-right"><strong>Grand Total:</strong></td>
-                                            <td><strong id="grand_total">₹0.00</strong></td>
+                                            <td colspan="5" class="text-right"><strong>Subtotal:</strong></td>
+                                            <td><strong id="subtotal_amount">₹0.00</strong></td>
                                             <td></td>
                                         </tr>
                                     </tfoot>
                                 </table>
+                            </div>
+                        </div>
+                        
+                        <!-- GST Calculation Section -->
+                        <div class="gst-section">
+                            <div class="gst-selection">
+                                <label>GST (%):</label>
+                                <div class="gst-options">
+                                    <div class="gst-option">
+                                        <input type="radio" id="gst_5" name="gst_percentage" value="5" onchange="calculateGST()">
+                                        <label for="gst_5">5%</label>
+                                    </div>
+                                    <div class="gst-option">
+                                        <input type="radio" id="gst_18" name="gst_percentage" value="18" checked onchange="calculateGST()">
+                                        <label for="gst_18">18%</label>
+                                    </div>
+                                    <div class="gst-option">
+                                        <input type="radio" id="gst_22" name="gst_percentage" value="22" onchange="calculateGST()">
+                                        <label for="gst_22">22%</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="gst-breakup">
+                                <div class="gst-row">
+                                    <span>Subtotal:</span>
+                                    <span id="gst_subtotal">₹0.00</span>
+                                </div>
+                                <div class="gst-row">
+                                    <span>GST Amount:</span>
+                                    <span id="gst_amount_display">₹0.00</span>
+                                </div>
+                                <div class="gst-row total-row">
+                                    <span>Grand Total:</span>
+                                    <span id="grand_total">₹0.00</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -191,10 +252,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
                     <input type="hidden" name="quotation_items" id="quotation_items" value="[]">
                     <input type="hidden" name="save_quotation" value="1">
                     
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Save Quotation</button>
-                        <button type="button" class="btn btn-outline" onclick="clearForm()">Clear</button>
-                        <a href="list.php" class="btn btn-outline">Cancel</a>
+                    <div class="form-actions-quotation">
+                        <button type="submit" class="btn btn-primary btn-large">Save Quotation</button>
+                        <div class="form-actions-secondary">
+                            <button type="button" class="btn btn-outline" onclick="clearForm()">Clear</button>
+                            <a href="list.php" class="btn btn-outline">Cancel</a>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -224,10 +287,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
                     if (items.length > 0) {
                         let resultsHTML = '<div class="search-results-list">';
                         items.forEach(item => {
+                            const unit = item.unit || 'pcs';
+                            const description = item.description || '';
                             resultsHTML += `
-                                <div class="search-item" onclick="addItem(${item.id}, '${item.item_code}', '${item.item_name.replace(/'/g, "\\'")}', '${(item.category || '-').replace(/'/g, "\\'")}', ${item.selling_price})">
-                                    <strong>${item.item_code}</strong> - ${item.item_name}
-                                    <span class="item-price">₹${parseFloat(item.selling_price).toFixed(2)}</span>
+                                <div class="search-item" onclick="addItem(${item.id}, '${item.item_code}', '${item.item_name.replace(/'/g, "\\'")}', '${(item.category || '-').replace(/'/g, "\\'")}', ${item.selling_price}, '${unit.replace(/'/g, "\\'")}', '${description.replace(/'/g, "\\'")}')">
+                                    <div>
+                                        <strong>${item.item_code}</strong> - ${item.item_name}
+                                        ${description ? '<small style="display: block; color: var(--text-secondary); margin-top: 0.25rem;">' + description + '</small>' : ''}
+                                    </div>
+                                    <div>
+                                        <span class="item-unit">${unit}</span>
+                                        <span class="item-price">₹${parseFloat(item.selling_price).toFixed(2)}</span>
+                                    </div>
                                 </div>
                             `;
                         });
@@ -251,7 +322,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
         });
         
         // Add item to quotation
-        function addItem(itemId, itemCode, itemName, category, unitPrice) {
+        function addItem(itemId, itemCode, itemName, category, unitPrice, unit, description) {
             // Check if item already exists
             if (quotationItems.find(item => item.item_id == itemId)) {
                 alert('Item already added to quotation.');
@@ -263,6 +334,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
                 item_code: itemCode,
                 item_name: itemName,
                 category: category || '-',
+                unit: unit || 'pcs',
+                description: description || '',
                 unit_price: parseFloat(unitPrice),
                 quantity: 1,
                 total_price: parseFloat(unitPrice)
@@ -281,22 +354,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
             
             if (quotationItems.length === 0) {
                 tbody.innerHTML = '<tr id="empty_row"><td colspan="7" class="text-center">No items added yet. Search and add items above.</td></tr>';
-                document.getElementById('grand_total').textContent = '₹0.00';
+                document.getElementById('subtotal_amount').textContent = '₹0.00';
+                calculateGST();
                 document.getElementById('quotation_items').value = '[]';
                 return;
             }
             
             let html = '';
-            let grandTotal = 0;
+            let subtotal = 0;
             
             quotationItems.forEach((item, index) => {
-                grandTotal += item.total_price;
+                subtotal += item.total_price;
                 html += `
-                    <tr>
+                    <tr data-item-index="${index}">
                         <td>${item.item_code}</td>
-                        <td>${item.item_name}</td>
+                        <td>
+                            <div>${item.item_name}</div>
+                            ${item.description ? '<small style="color: var(--text-secondary); font-size: 0.875rem;">' + item.description + '</small>' : ''}
+                        </td>
                         <td>${item.category}</td>
-                        <td>₹${item.unit_price.toFixed(2)}</td>
+                        <td>₹${item.unit_price.toFixed(2)}<br><small style="color: var(--text-secondary);">/${item.unit || 'pcs'}</small></td>
                         <td>
                             <input type="number" min="1" value="${item.quantity}" 
                                    onchange="updateQuantity(${index}, this.value)" 
@@ -304,15 +381,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
                         </td>
                         <td>₹${item.total_price.toFixed(2)}</td>
                         <td>
-                            <button type="button" onclick="removeItem(${index})" class="btn btn-sm btn-danger">Remove</button>
+                            <button type="button" onclick="deleteItem(${index})" class="btn-delete-item" title="Remove item from quotation">🗑️</button>
                         </td>
                     </tr>
                 `;
             });
             
             tbody.innerHTML = html;
-            document.getElementById('grand_total').textContent = '₹' + grandTotal.toFixed(2);
+            document.getElementById('subtotal_amount').textContent = '₹' + subtotal.toFixed(2);
+            calculateGST();
             document.getElementById('quotation_items').value = JSON.stringify(quotationItems);
+        }
+        
+        // Calculate GST and Grand Total
+        function calculateGST() {
+            const subtotalText = document.getElementById('subtotal_amount').textContent.replace('₹', '').replace(',', '');
+            const subtotal = parseFloat(subtotalText) || 0;
+            
+            const gstPercentage = parseFloat(document.querySelector('input[name="gst_percentage"]:checked')?.value || 18);
+            const gstAmount = (subtotal * gstPercentage) / 100;
+            const grandTotal = subtotal + gstAmount;
+            
+            document.getElementById('gst_subtotal').textContent = '₹' + subtotal.toFixed(2);
+            document.getElementById('gst_amount_display').textContent = '₹' + gstAmount.toFixed(2);
+            document.getElementById('grand_total').textContent = '₹' + grandTotal.toFixed(2);
         }
         
         // Update quantity
@@ -325,10 +417,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_quotation'])) {
             updateItemsTable();
         }
         
-        // Remove item
-        function removeItem(index) {
-            quotationItems.splice(index, 1);
-            updateItemsTable();
+        // Delete item with confirmation
+        function deleteItem(index) {
+            const item = quotationItems[index];
+            if (!item) return;
+            
+            // Soft confirmation
+            if (!confirm('Remove this item from quotation?\n\nItem: ' + item.item_name + '\nCode: ' + item.item_code)) {
+                return;
+            }
+            
+            // Find and animate row removal
+            const tbody = document.getElementById('items_tbody');
+            const row = tbody.querySelector(`tr[data-item-index="${index}"]`);
+            
+            if (row) {
+                // Animate row removal
+                row.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+                row.style.opacity = '0';
+                row.style.transform = 'translateX(-20px)';
+                
+                // Remove item from array after animation starts
+                setTimeout(() => {
+                    quotationItems.splice(index, 1);
+                    updateItemsTable();
+                    
+                    // Show success feedback
+                    if (typeof showToast !== 'undefined') {
+                        showToast('Item removed successfully', 'success');
+                    }
+                }, 300);
+            } else {
+                // Fallback: remove immediately
+                quotationItems.splice(index, 1);
+                updateItemsTable();
+                
+                if (typeof showToast !== 'undefined') {
+                    showToast('Item removed successfully', 'success');
+                }
+            }
         }
         
         // Clear form
